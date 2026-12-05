@@ -1,5 +1,5 @@
 import unittest
-from app import classify_a12
+from app import classify_a12, DimmApp
 
 
 class TestA12Classifier(unittest.TestCase):
@@ -20,6 +20,15 @@ class TestA12Classifier(unittest.TestCase):
 
     def test_unknown_is_not_guessed(self):
         self.assertIn("Não identificado", classify_a12(model="SM-G991B"))
+
+    def test_valid_android_package(self):
+        self.assertTrue(DimmApp.valid_package_name("com.google.android.gms"))
+
+    def test_rejects_shell_injection_package(self):
+        self.assertFalse(DimmApp.valid_package_name("com.example.app; reboot"))
+
+    def test_rejects_single_segment_package(self):
+        self.assertFalse(DimmApp.valid_package_name("android"))
 
 
 if __name__ == "__main__":
