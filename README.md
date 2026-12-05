@@ -1,44 +1,49 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.2.0 — utilitário de diagnóstico e encaminhamento para recuperação oficial do Galaxy A12.
+Versão 1.3.0 — diagnóstico técnico Android/Samsung e encaminhamento para recuperação oficial.
 
-## Compatibilidade de hardware
-- **SM-A125F / SM-A125M:** Galaxy A12 com MediaTek Helio P35 (MT6765).
-- **SM-A127F:** Galaxy A12 Nacho com Exynos 850 (S5E3830 / Mali-G52).
+## Recursos implementados
 
-A classificação é indicativa e baseada no modelo e nas propriedades reportadas pelo Android. Se o telefone estiver bloqueado e não permitir ADB autorizado, o aplicativo não consegue ler essas propriedades; confira o modelo na etiqueta/caixa ou em documentação oficial.
-
-## Funções implementadas
 - Interface Windows em português.
-- Verificação de disponibilidade do ADB e Fastboot.
-- Inicialização do servidor ADB.
-- Detecção de dispositivos e estado (`device`, `unauthorized`, `offline`).
-- Leitura somente de propriedades Android com ADB previamente autorizado.
-- Diagnóstico básico de bateria e espaço em `/data`.
-- Identificação indicativa de chipset/modelo.
-- Exportação de log e relatório JSON.
-- Atalhos para recuperação oficial da conta Google e suporte Samsung.\n- Gerenciador de aplicativos de usuário via ADB autorizado (`pm list packages -3`).\n- Atalho para a página do aplicativo na Google Play para verificar/solicitar atualização oficial.\n- Abertura da tela nativa de informações do aplicativo Android para desinstalação manual, quando o sistema permitir.
+- Verificação de ADB e Fastboot e inicialização do servidor ADB.
+- Detecção de dispositivos ADB nos estados `device`, `unauthorized` e `offline`.
+- Detecção de dispositivos Fastboot quando o fabricante oferece esse modo.
+- Diagnóstico de leitura via ADB previamente autorizado.
+- Coleta de modelo, fabricante, dispositivo, Android/API, build, patch de segurança, fingerprint e bootloader.
+- Coleta indicativa de propriedades de estado de boot e CSC, quando o firmware as disponibiliza.
+- Diagnóstico básico de bateria e armazenamento.
+- Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850); demais modelos são identificados sem adivinhar chipset.
+- Exportação de relatório JSON e log técnico.
+- Gerenciador de aplicativos de usuário: lista via ADB autorizado, abre a ficha Google Play e abre as informações nativas do app para desinstalação manual.
 
-## Limites importantes
-Este software não remove, contorna ou desativa FRP. O gerenciador não lista nem altera aplicativos do sistema; não executa desinstalações automáticas, não instala APKs arbitrários e não modifica componentes Google/Samsung de segurança. Não executa comandos de apagamento, desbloqueio de bootloader, flash, escrita em partições, exploração de vulnerabilidades nem leitura de dados privados. ADB só funciona se a depuração USB já estiver habilitada e autorizada no próprio telefone. Em aparelhos parados na tela de configuração/FRP, normalmente não haverá autorização ADB.
+## Limitações técnicas e de segurança
 
-## Gerenciar aplicativos com segurança\n1. Conecte o aparelho com depuração USB já ativada e autorizada.\n2. Na aba **Aplicativos**, clique em **Listar aplicativos**. Apenas apps instalados pelo usuário são exibidos.\n3. **Atualizar pela Play Store** abre a ficha oficial do pacote no Google Play; a disponibilidade de atualização depende da loja e do app.\n4. **Abrir informações / desinstalar** abre a tela de configurações do Android. Confira o aplicativo e confirme a desinstalação manualmente no telefone, se essa opção estiver disponível.\n\nO utilitário não oferece remoção de FRP, bypass de conta Google, remoção de bloqueio de ativação ou desinstalação de serviços de segurança. Em aparelhos sem ADB autorizado, o gerenciador não consegue operar.\n\n## Gerar o EXE no GitHub Actions
-1. Envie os arquivos deste repositório para `main`.
-2. O workflow `Build Windows EXE` inicia automaticamente em cada push na branch `main` ou `master`, e também pode ser iniciado manualmente na aba Actions.
-3. Quando terminar com sucesso, baixe o artefato `Dimm-FRP-Tool-Windows` na execução.
+- O Android não expõe um estado FRP confiável por ADB padrão. O programa registra explicitamente que o estado não foi verificado; não inventa um diagnóstico.
+- O programa não remove, contorna ou desativa FRP, não remove contas Google, não explora vulnerabilidades e não modifica serviços de segurança.
+- Não executa flash, apagamento, desbloqueio de bootloader nem gravação em partições.
+- ADB exige depuração USB previamente ativada e autorizada no aparelho. Em aparelhos na tela de configuração/FRP, normalmente não há sessão ADB autorizada.
+- A identificação de CSC, bootloader e propriedades de inicialização depende do fabricante, firmware e permissões. Campos ausentes aparecem vazios ou como não informados.
+- A lista de apps limita-se a aplicativos de usuário. A atualização abre a página oficial do Google Play; a desinstalação é confirmada manualmente pelo usuário no Android.
 
-O workflow baixa o Android SDK Platform-Tools oficial e empacota o aplicativo com PyInstaller em um EXE Windows.
+## Recuperação de aparelhos de segunda mão
 
-## Rodar em modo de desenvolvimento (Windows)
-Requer Python 3.11+:
+1. Solicite comprovante de compra e autorização do cliente.
+2. Oriente o antigo proprietário a remover o dispositivo de sua conta Google, quando possível.
+3. Use a recuperação oficial da conta em https://accounts.google.com/signin/recovery.
+4. Se não houver acesso à conta anterior, encaminhe o cliente à assistência autorizada com comprovante de propriedade.
+
+## Compatibilidade
+
+O diagnóstico ADB é genérico para Android, mas a disponibilidade de cada propriedade varia por fabricante. A classificação de chipset é deliberadamente restrita aos modelos Galaxy A12 identificados no código. Download Mode Samsung não é anunciado como compatível com ADB/Fastboot: é um protocolo/modo distinto.
+
+## Compilar o EXE
+
+No Windows com Python 3.11+:
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m unittest -v
 python app.py
 ```
 
-## Testes automatizados
-
-```powershell
-python -m unittest -v
-```
+O workflow **Build Windows EXE** baixa Android Platform-Tools oficiais, executa os testes e gera `Dimm-FRP-Tool.exe` como artefato do GitHub Actions.
