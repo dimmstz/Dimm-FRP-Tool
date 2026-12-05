@@ -1,0 +1,44 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run tests
+        run: python -m unittest -v
+      - name: Download official Android Platform-Tools
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile platform-tools.zip
+          Expand-Archive -Path platform-tools.zip -DestinationPath .
+          if (!(Test-Path 'platform-tools\adb.exe')) { throw 'adb.exe not found' }
+          if (!(Test-Path 'platform-tools\fastboot.exe')) { throw 'fastboot.exe not found' }
+      - name: Install build dependency
+        run: python -m pip install -r requirements.txt
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name 'Dimm-FRP-Tool' --add-data 'platform-tools;platform-tools' app.py
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'dist\Dimm-FRP-Tool.exe')) { throw 'EXE was not generated' }
+          Get-Item 'dist\Dimm-FRP-Tool.exe' | Format-List Name,Length
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dimm-FRP-Tool-Windows
+          path: dist/Dimm-FRP-Tool.exe
+          if-no-files-found: error
