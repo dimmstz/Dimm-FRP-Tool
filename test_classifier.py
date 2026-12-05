@@ -1,5 +1,5 @@
 import unittest
-from app import classify_a12, DimmApp
+from app import classify_a12, classify_device, DimmApp
 
 
 class TestA12Classifier(unittest.TestCase):
@@ -29,6 +29,13 @@ class TestA12Classifier(unittest.TestCase):
 
     def test_rejects_single_segment_package(self):
         self.assertFalse(DimmApp.valid_package_name("android"))
+
+
+    def test_generic_samsung_model_is_identified_without_guessing_chipset(self):
+        self.assertEqual(classify_device("SM-S918B", "samsung"), "Samsung Galaxy / modelo SM-S918B")
+
+    def test_unknown_manufacturer_is_not_assumed_samsung(self):
+        self.assertIn("fabricante não confirmado", classify_device("X123", ""))
 
 
 if __name__ == "__main__":
