@@ -4,11 +4,12 @@ import subprocess
 import webbrowser
 import datetime
 import json
+import re
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 def resource_path(*parts):
@@ -136,9 +137,11 @@ class DimmApp:
         notebook.pack(fill="both", expand=True)
         tab_devices = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_recovery = tk.Frame(notebook, bg=self.PANEL, padx=16, pady=16)
+        tab_apps = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_logs = tk.Frame(notebook, bg=self.PANEL, padx=11, pady=11)
         notebook.add(tab_devices, text="Dispositivos")
         notebook.add(tab_recovery, text="Recuperação FRP")
+        notebook.add(tab_apps, text="Aplicativos")
         notebook.add(tab_logs, text="Log técnico")
 
         tk.Label(tab_devices, text="Dispositivos detectados", bg=self.PANEL, fg=self.TEXT,
@@ -167,6 +170,22 @@ class DimmApp:
                      justify="left", wraplength=700).pack(anchor="w", pady=(4, 0))
         tk.Label(tab_recovery, text="Este aplicativo não remove nem contorna a proteção FRP.",
                  bg=self.PANEL, fg=self.ORANGE, font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(10, 0))
+
+        tk.Label(tab_apps, text="Gerenciador de aplicativos do dispositivo", bg=self.PANEL, fg=self.TEXT,
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w", pady=(0, 5))
+        tk.Label(tab_apps, text="Lista somente aplicativos instalados pelo usuário em um aparelho com ADB autorizado.",
+                 bg=self.PANEL, fg=self.MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 9))
+        self.apps_tree = ttk.Treeview(tab_apps, columns=("package",), show="headings", height=13)
+        self.apps_tree.heading("package", text="Nome do pacote")
+        self.apps_tree.column("package", width=620, anchor="w")
+        self.apps_tree.pack(fill="both", expand=True)
+        app_actions = tk.Frame(tab_apps, bg=self.PANEL)
+        app_actions.pack(fill="x", pady=(9, 0))
+        self._button(app_actions, "↻  Listar aplicativos", self.list_installed_apps, self.ACCENT).pack(side="left", padx=(0, 6))
+        self._button(app_actions, "Atualizar pela Play Store", self.update_selected_app).pack(side="left", padx=6)
+        self._button(app_actions, "Abrir informações / desinstalar", self.open_selected_app_settings).pack(side="left", padx=6)
+        tk.Label(tab_apps, text="A atualização é encaminhada à página oficial do app na Google Play. Para remover, o Android abre a tela de informações; a desinstalação é manual e confirmada no próprio telefone. Apps do sistema e componentes de segurança não são alterados.",
+                 bg=self.PANEL, fg=self.ORANGE, font=("Segoe UI", 9), wraplength=720, justify="left").pack(anchor="w", pady=(10, 0))
 
         self.logbox = tk.Text(tab_logs, bg="#0b0f16", fg="#c9d5e5", insertbackground="white",
                               relief="flat", font=("Consolas", 9), wrap="word")
@@ -289,6 +308,78 @@ class DimmApp:
         if "Não identificado" in platform_name:
             self.log("Aviso: o dispositivo conectado não foi confirmado como Galaxy A12.")
         messagebox.showinfo("Diagnóstico concluído", f"Modelo: {model or 'não informado'}\nPlataforma: {platform_name}\n\nRelatório disponível para exportação.")
+
+    @staticmethod
+    def valid_package_name(package):
+        """Aceita apenas identificadores Android convencionais, sem argumentos de shell."""
+        return bool(re.fullmatch(r"[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", package or ""))
+
+    def _authorized_adb_serial(self):
+        selected = self.selected_device()
+        if not selected or selected[1] != "ADB" or selected[2] != "device":
+            messagebox.showinfo("ADB não autorizado", "Selecione um dispositivo ADB com estado 'device'. Autorize a depuração USB no próprio telefone.")
+            return None
+        return selected[0]
+
+    def list_installed_apps(self):
+        serial = self._authorized_adb_serial()
+        if not serial:
+            return
+        rc, out = self.run_cmd([tool_path("adb"), "-s", serial, "shell", "pm", "list", "packages", "-3"], timeout=30)
+        if rc != 0:
+            self.log("Falha ao listar aplicativos: " + out.strip())
+            messagebox.showerror("Aplicativos", out or "Não foi possível consultar os aplicativos.")
+            return
+        packages = sorted({line.strip().removeprefix("package:") for line in out.splitlines()
+                           if line.strip().startswith("package:")})
+        self.apps_tree.delete(*self.apps_tree.get_children())
+        for package in packages:
+            self.apps_tree.insert("", "end", values=(package,))
+        self.log(f"Gerenciador: {len(packages)} aplicativo(s) de usuário encontrados em {serial}.")
+        if not packages:
+            messagebox.showinfo("Aplicativos", "Nenhum aplicativo de usuário foi retornado pelo Android.")
+
+    def selected_package(self):
+        selection = self.apps_tree.selection()
+        if not selection:
+            messagebox.showinfo("Seleção necessária", "Selecione um aplicativo na lista.")
+            return None
+        values = self.apps_tree.item(selection[0], "values")
+        package = values[0] if values else ""
+        if not self.valid_package_name(package):
+            messagebox.showerror("Pacote inválido", "O identificador do aplicativo não passou na validação.")
+            return None
+        return package
+
+    def update_selected_app(self):
+        package = self.selected_package()
+        if not package:
+            return
+        # Não baixa APKs de terceiros nem instala pacotes arbitrários: encaminha à ficha oficial da Play Store.
+        url = "https://play.google.com/store/apps/details?id=" + package
+        self.open_url(url)
+        self.log(f"Atualização oficial solicitada pelo usuário: página Google Play para {package}.")
+
+    def open_selected_app_settings(self):
+        serial = self._authorized_adb_serial()
+        if not serial:
+            return
+        package = self.selected_package()
+        if not package:
+            return
+        if not messagebox.askyesno("Abrir informações do app",
+                                   f"O Android abrirá as informações de {package}.\n\nSe disponível, você poderá desinstalar manualmente pelo próprio sistema. Deseja continuar?"):
+            return
+        rc, out = self.run_cmd([tool_path("adb"), "-s", serial, "shell", "am", "start",
+                                "-a", "android.settings.APPLICATION_DETAILS_SETTINGS",
+                                "-d", "package:" + package], timeout=20)
+        if rc == 0:
+            self.log(f"Tela de informações aberta para {package}. Nenhuma desinstalação foi executada pelo Dimm FRP Tool.")
+            messagebox.showinfo("Informações do aplicativo",
+                                "Confira o nome do app no telefone e use a opção Desinstalar do Android, se ela estiver disponível.")
+        else:
+            self.log("Não foi possível abrir informações do app: " + out.strip())
+            messagebox.showerror("Android", out or "Falha ao abrir as informações do aplicativo.")
 
     def scan_fastboot(self):
         rc, out = self.run_cmd([tool_path("fastboot"), "devices"])
