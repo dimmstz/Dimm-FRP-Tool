@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def resource_path(*parts):
@@ -36,6 +36,19 @@ def classify_a12(model="", device="", hardware="", board="", manufacturer=""):
     if "exynos" in values and ("a12" in values or "galaxy" in values):
         return "Galaxy A12 — Exynos (modelo precisa de confirmação)"
     return "Não identificado como Galaxy A12; confira o modelo"
+
+
+def classify_device(model="", manufacturer="", device="", platform=""):
+    """Identificação conservadora; não presume compatibilidade de procedimentos."""
+    model = (model or "").strip()
+    manufacturer = (manufacturer or "").strip()
+    if model.upper().startswith("SM-") or manufacturer.lower() == "samsung":
+        return f"Samsung Galaxy / modelo {model or 'não informado'}"
+    if manufacturer:
+        return f"{manufacturer} / modelo {model or 'não informado'}"
+    if model:
+        return f"Modelo {model} (fabricante não confirmado)"
+    return "Dispositivo Android não identificado"
 
 
 class DimmApp:
@@ -278,9 +291,14 @@ class DimmApp:
             messagebox.showinfo("Seleção necessária", "Selecione um dispositivo em modo ADB na lista.")
             return
         serial = selected[0]
-        props = ["ro.product.model", "ro.product.device", "ro.product.name", "ro.product.manufacturer",
-                 "ro.build.version.release", "ro.build.version.sdk", "ro.build.display.id",
-                 "ro.hardware", "ro.board.platform", "ro.soc.manufacturer", "ro.boot.hardware"]
+        props = [
+            "ro.product.model", "ro.product.device", "ro.product.name", "ro.product.manufacturer",
+            "ro.build.version.release", "ro.build.version.sdk", "ro.build.display.id",
+            "ro.build.version.security_patch", "ro.build.fingerprint", "ro.bootloader",
+            "ro.hardware", "ro.board.platform", "ro.soc.manufacturer", "ro.boot.hardware",
+            "ro.boot.flash.locked", "ro.boot.vbmeta.device_state", "ro.boot.verifiedbootstate",
+            "ril.official_csc_code", "ro.csc.sales_code", "persist.sys.omc_code"
+        ]
         data = {}
         self.log(f"Iniciando diagnóstico ADB de leitura para {serial}.")
         for prop in props:
@@ -290,29 +308,42 @@ class DimmApp:
         rc_disk, disk = self.run_cmd([tool_path("adb"), "-s", serial, "shell", "df", "-h", "/data"])
         rc_usb, usb = self.run_cmd([tool_path("adb"), "-s", serial, "get-state"])
         model = data.get("ro.product.model", "")
-        platform_name = classify_a12(model, data.get("ro.product.device", ""), data.get("ro.hardware", ""),
-                                     data.get("ro.board.platform", ""), data.get("ro.soc.manufacturer", ""))
+        manufacturer = data.get("ro.product.manufacturer", "")
+        a12_class = classify_a12(model, data.get("ro.product.device", ""), data.get("ro.hardware", ""),
+                                 data.get("ro.board.platform", ""), data.get("ro.soc.manufacturer", ""))
+        platform_name = a12_class if "Galaxy A12" in a12_class else classify_device(model, manufacturer)
         self.model_var.set(model or "Modelo não informado")
         self.chip_var.set(platform_name)
         self.conn_var.set("ADB autorizado" if rc_usb == 0 and "device" in usb else "ADB sem autorização")
         self.last_report = {"app": APP_NAME, "version": VERSION, "timestamp": datetime.datetime.now().isoformat(),
                             "serial": serial, "properties": data, "battery": battery.strip(),
                             "storage_data": disk.strip(), "adb_state": usb.strip(), "classification": platform_name,
-                            "battery_command_exit_code": rc_bat, "storage_command_exit_code": rc_disk}
+                            "battery_command_exit_code": rc_bat, "storage_command_exit_code": rc_disk,
+                            "security_patch": data.get("ro.build.version.security_patch", ""),
+                            "build_fingerprint": data.get("ro.build.fingerprint", ""),
+                            "bootloader": data.get("ro.bootloader", ""),
+                            "boot_state_indicators": {"flash_locked": data.get("ro.boot.flash.locked", ""),
+                                "vbmeta_device_state": data.get("ro.boot.vbmeta.device_state", ""),
+                                "verified_boot_state": data.get("ro.boot.verifiedbootstate", "")},
+                            "csc_indicators": {"official_csc": data.get("ril.official_csc_code", ""),
+                                "sales_code": data.get("ro.csc.sales_code", ""),
+                                "omc_code": data.get("persist.sys.omc_code", "")},
+                            "frp_status": "Não verificável por ADB padrão; nenhum estado FRP foi inferido."}
         self.log("----- PROPRIEDADES ANDROID -----")
         for key, value in data.items():
             self.log(f"{key}: {value or '(vazio)'}")
         self.log("----- BATERIA -----\n" + (battery.strip() or "Sem dados"))
         self.log("----- ARMAZENAMENTO /DATA -----\n" + (disk.strip() or "Sem dados"))
         self.log("Identificação: " + platform_name)
-        if "Não identificado" in platform_name:
-            self.log("Aviso: o dispositivo conectado não foi confirmado como Galaxy A12.")
+        self.log("Patch de segurança: " + (data.get("ro.build.version.security_patch") or "não informado"))
+        self.log("Bootloader: " + (data.get("ro.bootloader") or "não informado"))
+        self.log("FRP: estado não verificável por ADB padrão; nenhuma alteração foi executada.")
         messagebox.showinfo("Diagnóstico concluído", f"Modelo: {model or 'não informado'}\nPlataforma: {platform_name}\n\nRelatório disponível para exportação.")
 
     @staticmethod
     def valid_package_name(package):
         """Aceita apenas identificadores Android convencionais, sem argumentos de shell."""
-        return bool(re.fullmatch(r"[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+", package or ""))
+        return bool(re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", package or ""))
 
     def _authorized_adb_serial(self):
         selected = self.selected_device()
