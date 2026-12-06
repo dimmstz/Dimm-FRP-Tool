@@ -8,12 +8,19 @@ Versão 1.5.0 — diagnóstico Android, análise local de firmware e leitura Fas
 - Verificação de ADB e Fastboot e inicialização do servidor ADB.
 - Detecção de dispositivos ADB nos estados `device`, `unauthorized` e `offline`.
 - Detecção de dispositivos Fastboot quando o fabricante oferece esse modo.
+- Diagnóstico Fastboot somente de leitura: produto, versão do bootloader, indicadores `unlocked`, `secure`, slot atual e modo userspace quando disponíveis.
+- Analisador local de firmware: classifica BL, AP, CP, CSC e HOME_CSC pelo nome, calcula SHA-256 e lista entradas TAR/TAR.MD5/ZIP sem extrair arquivos.
+- Relatório JSON pode incluir os dados Fastboot e a análise local do pacote de firmware.
 - Diagnóstico de leitura via ADB previamente autorizado.
 - Coleta de modelo, fabricante, dispositivo, Android/API, build, patch de segurança, fingerprint e bootloader.
 - Coleta indicativa de propriedades de estado de boot e CSC, quando o firmware as disponibiliza.
-- Diagnóstico de bateria estruturado: nível, tensão, temperatura, estado, saúde e tecnologia quando o Android fornece os campos.\n- Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.\n- Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.\n- Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
+- Diagnóstico de bateria estruturado: nível, tensão, temperatura, estado, saúde e tecnologia quando o Android fornece os campos.
+- Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.
+- Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.
+- Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
 - Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850); demais modelos são identificados sem adivinhar chipset.
-- Exportação de relatório JSON com métricas normalizadas, códigos de saída, avisos e propriedades brutas para auditoria.\n- Exportação de log técnico.
+- Exportação de relatório JSON com métricas normalizadas, códigos de saída, avisos e propriedades brutas para auditoria.
+- Exportação de log técnico.
 - Gerenciador de aplicativos de usuário: lista via ADB autorizado, abre a ficha Google Play e abre as informações nativas do app para desinstalação manual.
 
 ## Limitações técnicas e de segurança
