@@ -9,9 +9,10 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 from device_diagnostics import parse_battery, parse_storage, classify_adb_state
+from firmware_inspector import inspect_firmware
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 
 def resource_path(*parts):
@@ -120,7 +121,8 @@ class DimmApp:
         self._button(left, "↻  Detectar dispositivos", self.scan, self.ACCENT).pack(fill="x", padx=12, pady=4)
         self._button(left, "▶  Iniciar serviço ADB", self.start_adb).pack(fill="x", padx=12, pady=4)
         self._button(left, "▣  Diagnóstico completo", self.collect_adb).pack(fill="x", padx=12, pady=4)
-        self._button(left, "⚙  Verificar Fastboot", self.scan_fastboot).pack(fill="x", padx=12, pady=4)
+        self._button(left, "⚙  Diagnóstico Fastboot", self.scan_fastboot).pack(fill="x", padx=12, pady=4)
+        self._button(left, "▤  Analisar firmware", self.inspect_firmware_file).pack(fill="x", padx=12, pady=4)
         self._button(left, "⇩  Exportar relatório", self.export_report).pack(fill="x", padx=12, pady=4)
         tk.Frame(left, bg="#30394a", height=1).pack(fill="x", padx=12, pady=13)
         tk.Label(left, text="RECUPERAÇÃO OFICIAL", bg=self.PANEL, fg=self.MUTED,
@@ -153,10 +155,12 @@ class DimmApp:
         tab_devices = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_recovery = tk.Frame(notebook, bg=self.PANEL, padx=16, pady=16)
         tab_apps = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
+        tab_firmware = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_logs = tk.Frame(notebook, bg=self.PANEL, padx=11, pady=11)
         notebook.add(tab_devices, text="Dispositivos")
         notebook.add(tab_recovery, text="Recuperação FRP")
         notebook.add(tab_apps, text="Aplicativos")
+        notebook.add(tab_firmware, text="Firmware")
         notebook.add(tab_logs, text="Log técnico")
 
         tk.Label(tab_devices, text="Dispositivos detectados", bg=self.PANEL, fg=self.TEXT,
@@ -201,6 +205,17 @@ class DimmApp:
         self._button(app_actions, "Abrir informações / desinstalar", self.open_selected_app_settings).pack(side="left", padx=6)
         tk.Label(tab_apps, text="A atualização é encaminhada à página oficial do app na Google Play. Para remover, o Android abre a tela de informações; a desinstalação é manual e confirmada no próprio telefone. Apps do sistema e componentes de segurança não são alterados.",
                  bg=self.PANEL, fg=self.ORANGE, font=("Segoe UI", 9), wraplength=720, justify="left").pack(anchor="w", pady=(10, 0))
+
+        tk.Label(tab_firmware, text="Analisador local de firmware", bg=self.PANEL, fg=self.TEXT,
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w", pady=(0, 5))
+        tk.Label(tab_firmware, text="Inspeciona nomes, tamanho, SHA-256 e índice de arquivos BL / AP / CP / CSC. Não extrai arquivos e não grava no telefone.",
+                 bg=self.PANEL, fg=self.MUTED, font=("Segoe UI", 9), wraplength=720,
+                 justify="left").pack(anchor="w", pady=(0, 9))
+        self._button(tab_firmware, "Selecionar arquivo de firmware", self.inspect_firmware_file, self.ACCENT).pack(anchor="w", pady=(0, 9))
+        self.firmware_text = tk.Text(tab_firmware, bg="#0b0f16", fg="#c9d5e5", insertbackground="white",
+                                     relief="flat", font=("Consolas", 9), wrap="word")
+        self.firmware_text.pack(fill="both", expand=True)
+        self.firmware_text.insert("end", "Selecione um arquivo BL, AP, CP, CSC, HOME_CSC, TAR.MD5 ou ZIP para análise local.\n")
 
         self.logbox = tk.Text(tab_logs, bg="#0b0f16", fg="#c9d5e5", insertbackground="white",
                               relief="flat", font=("Consolas", 9), wrap="word")
@@ -427,12 +442,49 @@ class DimmApp:
             messagebox.showerror("Android", out or "Falha ao abrir as informações do aplicativo.")
 
     def scan_fastboot(self):
-        rc, out = self.run_cmd([tool_path("fastboot"), "devices"])
-        self.log("Verificação Fastboot: " + (out.strip() or "nenhum dispositivo encontrado"))
-        if rc == 0 and out.strip():
-            self.conn_var.set("Dispositivo em Fastboot")
-        else:
-            messagebox.showinfo("Fastboot", "Nenhum dispositivo Fastboot detectado. Em muitos Samsung, o modo de download não é Fastboot.")
+        rc, out = self.run_cmd([tool_path("fastboot"), "devices"], timeout=15)
+        devices = [line.split()[0] for line in out.splitlines() if len(line.split()) >= 2]
+        self.log("Detecção Fastboot: " + (out.strip() or "nenhum dispositivo encontrado"))
+        if rc != 0 or not devices:
+            messagebox.showinfo("Fastboot", "Nenhum dispositivo Fastboot detectado. Em muitos Samsung, Download Mode é uma interface diferente e não é Fastboot.")
+            return
+        serial = devices[0]
+        variables = ("product", "version-bootloader", "unlocked", "secure", "current-slot", "is-userspace")
+        details = {}
+        for variable in variables:
+            qrc, qout = self.run_cmd([tool_path("fastboot"), "-s", serial, "getvar", variable], timeout=12)
+            details[variable] = qout.strip() if qrc == 0 or qout.strip() else "não informado"
+            self.log(f"Fastboot getvar {variable}: {details[variable]}")
+        if not self.last_report:
+            self.last_report = {"app": APP_NAME, "version": VERSION, "timestamp": datetime.datetime.now().isoformat()}
+        self.last_report["fastboot"] = {"serial": serial, "variables": details,
+                                        "note": "Somente leitura; nenhum comando de desbloqueio, flash ou apagamento foi executado."}
+        self.conn_var.set("Fastboot • diagnóstico de leitura")
+        self.status.config(text="● FASTBOOT DETECTADO", fg=self.GREEN)
+        messagebox.showinfo("Diagnóstico Fastboot", f"Dispositivo: {serial}\nProduto: {details.get('product', 'não informado')}\nBootloader: {details.get('version-bootloader', 'não informado')}\nDesbloqueado: {details.get('unlocked', 'não informado')}\n\nDados completos registrados no log e relatório.")
+
+    def inspect_firmware_file(self):
+        path = filedialog.askopenfilename(
+            title="Selecionar pacote de firmware",
+            filetypes=[("Pacotes de firmware", "*.tar *.tar.md5 *.zip *.img *.bin"),
+                       ("Todos os arquivos", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            result = inspect_firmware(path)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Análise de firmware", str(exc))
+            self.log("Falha ao analisar firmware: " + str(exc))
+            return
+        self.firmware_text.delete("1.0", "end")
+        self.firmware_text.insert("end", json.dumps(result, ensure_ascii=False, indent=2))
+        self.log("Firmware analisado localmente: " + result["filename"])
+        self.log("Classificação: " + result["classification"]["description"] + " | SHA-256: " + result["sha256"])
+        if not self.last_report:
+            self.last_report = {"app": APP_NAME, "version": VERSION, "timestamp": datetime.datetime.now().isoformat()}
+        self.last_report["firmware_inspection"] = result
+        messagebox.showinfo("Análise concluída", "Pacote analisado. Nenhum arquivo foi extraído e nenhum dispositivo foi modificado.")
 
     def open_url(self, url):
         webbrowser.open(url)
