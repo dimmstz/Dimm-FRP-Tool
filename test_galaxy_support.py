@@ -20,6 +20,10 @@ class GalaxySupportTests(unittest.TestCase):
             with self.subTest(model=model):
                 self.assertEqual(identify_galaxy(model=model, manufacturer="samsung")["family"], family)
 
+    def test_xcover_uses_reported_product_name(self):
+        result = identify_galaxy(model="SM-G525F", manufacturer="samsung", product="xcover5xx")
+        self.assertEqual(result["family"], "Galaxy XCover")
+
     def test_unknown_soc_is_not_guessed(self):
         result = identify_galaxy(model="SM-S999Z", manufacturer="samsung", soc_model="UNKNOWN123")
         self.assertIsNone(result["soc"])
