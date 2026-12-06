@@ -1,6 +1,6 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.7.0 — identificação ampliada de famílias Samsung Galaxy e diagnóstico Android.
+Versão 1.8.0 — enumeração USB Samsung no Windows, inclusive interfaces que podem aparecer em Download Mode.
 
 ## Recursos implementados
 
@@ -22,6 +22,8 @@ Versão 1.7.0 — identificação ampliada de famílias Samsung Galaxy e diagnó
 - Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.
 - Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.
 - Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
+- Enumeração de interfaces USB Samsung pelo Windows PnP (VID_04E8), além de ADB/Fastboot. Pode detectar a presença USB mesmo quando ADB/Fastboot não estão ativos, como em alguns cenários de Download Mode; a presença USB não confirma sozinha o protocolo, modelo ou modo exato.
+- `*#06#` apenas mostra o IMEI na tela do telefone; não ativa ADB nem transmite o modelo ao computador.
 - Identificação das famílias Galaxy S, Z, A, M, F, Note, XCover e tablets Galaxy Tab por códigos de modelo Samsung (SM-/GT-), sem lista fechada de aparelhos.
 - Perfil específico do Galaxy M23 SM-M236B: Snapdragon 750G (SM7225) e GPU Adreno 619 quando os identificadores são reportados pelo Android.
 - Catálogo ampliado de SoCs Qualcomm Snapdragon, Samsung Exynos e MediaTek; códigos desconhecidos permanecem sem classificação presumida.
