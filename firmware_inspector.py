@@ -9,8 +9,8 @@ _PARTITIONS = {
     "BL": "bootloader", "AP": "system / boot / vendor", "CP": "modem",
     "CSC": "regional configuration", "HOME_CSC": "regional configuration (preserve-data package)",
 }
-_MODEL_RE = re.compile(r"([A-Z]\\d{3,4}[A-Z])")
-_BINARY_RE = re.compile(r"XX[US](\\d+)", re.IGNORECASE)
+_MODEL_RE = re.compile(r"([A-Z]\d{3,4}[A-Z])")
+_BINARY_RE = re.compile(r"XX[US](\d+)", re.IGNORECASE)
 
 
 def classify_firmware_filename(filename):
