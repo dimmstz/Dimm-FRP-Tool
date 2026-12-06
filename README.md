@@ -1,6 +1,6 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.5.0 — diagnóstico Android, análise local de firmware e leitura Fastboot.
+Versão 1.6.0 — manutenção ADB/Fastboot, validação indicativa de firmware Samsung e diagnóstico Android.
 
 ## Recursos implementados
 
@@ -10,7 +10,11 @@ Versão 1.5.0 — diagnóstico Android, análise local de firmware e leitura Fas
 - Detecção de dispositivos Fastboot quando o fabricante oferece esse modo.
 - Diagnóstico Fastboot somente de leitura: produto, versão do bootloader, indicadores `unlocked`, `secure`, slot atual e modo userspace quando disponíveis.
 - Analisador local de firmware: classifica BL, AP, CP, CSC e HOME_CSC pelo nome, calcula SHA-256 e lista entradas TAR/TAR.MD5/ZIP sem extrair arquivos.
-- Relatório JSON pode incluir os dados Fastboot e a análise local do pacote de firmware.
+- Comparação do código de modelo do firmware Samsung com o modelo ADB conectado; incompatibilidades explícitas e dados desconhecidos não são aprovados.
+- Extração indicativa da revisão binária do nome do firmware, quando presente.
+- Painel de manutenção com reinicialização ADB para Android, Recovery, Bootloader e Samsung Download Mode (fabricante Samsung confirmado).
+- Reinicialização Fastboot para Android ou bootloader.
+- Comandos de reinicialização usam destinos permitidos, serial selecionado e confirmação antes da execução.
 - Diagnóstico de leitura via ADB previamente autorizado.
 - Coleta de modelo, fabricante, dispositivo, Android/API, build, patch de segurança, fingerprint e bootloader.
 - Coleta indicativa de propriedades de estado de boot e CSC, quando o firmware as disponibiliza.
@@ -27,9 +31,10 @@ Versão 1.5.0 — diagnóstico Android, análise local de firmware e leitura Fas
 
 - O Android não expõe um estado FRP confiável por ADB padrão. O programa registra explicitamente que o estado não foi verificado; não inventa um diagnóstico.
 - O programa não remove, contorna ou desativa FRP, não remove contas Google, não explora vulnerabilidades e não modifica serviços de segurança.
-- Não executa flash, apagamento, desbloqueio de bootloader nem gravação em partições. A análise de firmware é apenas local e não certifica compatibilidade, assinatura ou integridade criptográfica do pacote.
+- Não executa flash, apagamento, desbloqueio de bootloader nem gravação em partições. A análise de firmware é apenas local; a comparação de modelo é uma triagem e não certifica CSC, revisão completa, assinatura ou integridade criptográfica do pacote.
 - ADB exige depuração USB previamente ativada e autorizada no aparelho. Em aparelhos na tela de configuração/FRP, normalmente não há sessão ADB autorizada.
 - A identificação de CSC, bootloader e propriedades de inicialização depende do fabricante, firmware e permissões. Campos ausentes aparecem vazios ou como não informados.
+- A reinicialização para Download Mode depende do suporte do firmware Samsung e de ADB autorizado. O Dimm-FRP-Tool não implementa protocolo Odin/Heimdall nem grava firmware Samsung.
 - A lista de apps limita-se a aplicativos de usuário. A atualização abre a página oficial do Google Play; a desinstalação é confirmada manualmente pelo usuário no Android.
 
 ## Recuperação de aparelhos de segunda mão
