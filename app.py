@@ -565,13 +565,17 @@ class DimmApp:
         if not path:
             return
         device_model = None
+        device_bootloader = None
         selected = self.selected_device()
         if selected and selected[1] == "ADB" and selected[2] == "device":
             model_rc, model_out = self.run_cmd([tool_path("adb"), "-s", selected[0], "shell", "getprop", "ro.product.model"], timeout=10)
+            boot_rc, boot_out = self.run_cmd([tool_path("adb"), "-s", selected[0], "shell", "getprop", "ro.bootloader"], timeout=10)
             if model_rc == 0 and model_out.strip():
                 device_model = model_out.strip()
+            if boot_rc == 0 and boot_out.strip():
+                device_bootloader = boot_out.strip()
         try:
-            result = inspect_firmware(path, device_model=device_model)
+            result = inspect_firmware(path, device_model=device_model, device_bootloader=device_bootloader)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Análise de firmware", str(exc))
             self.log("Falha ao analisar firmware: " + str(exc))
