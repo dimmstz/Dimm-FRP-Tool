@@ -46,7 +46,7 @@ def compare_firmware_model(firmware_model, device_model):
 
 
 def _safe_member(name):
-    normalized = name.replace("\\\\", "/")
+    normalized = name.replace("\\", "/")
     return not normalized.startswith("/") and not any(part == ".." for part in normalized.split("/"))
 
 
