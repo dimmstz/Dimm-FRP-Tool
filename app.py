@@ -8,8 +8,10 @@ import re
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
+from device_diagnostics import parse_battery, parse_storage, classify_adb_state
+
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 
 def resource_path(*parts):
@@ -314,11 +316,18 @@ class DimmApp:
         platform_name = a12_class if "Galaxy A12" in a12_class else classify_device(model, manufacturer)
         self.model_var.set(model or "Modelo não informado")
         self.chip_var.set(platform_name)
-        self.conn_var.set("ADB autorizado" if rc_usb == 0 and "device" in usb else "ADB sem autorização")
+        adb_state = usb.strip() if rc_usb == 0 else "indisponível"
+        adb_state_detail = classify_adb_state(adb_state)
+        battery_metrics = parse_battery(battery) if rc_bat == 0 else parse_battery("")
+        storage_metrics = parse_storage(disk) if rc_disk == 0 else parse_storage("")
+        self.conn_var.set("ADB " + adb_state_detail)
         self.last_report = {"app": APP_NAME, "version": VERSION, "timestamp": datetime.datetime.now().isoformat(),
                             "serial": serial, "properties": data, "battery": battery.strip(),
                             "storage_data": disk.strip(), "adb_state": usb.strip(), "classification": platform_name,
                             "battery_command_exit_code": rc_bat, "storage_command_exit_code": rc_disk,
+                            "battery_metrics": battery_metrics, "storage_metrics": storage_metrics,
+                            "adb_state_detail": adb_state_detail,
+                            "diagnostic_warnings": ([ "Leitura de bateria indisponível." ] if rc_bat != 0 or battery_metrics["level_percent"] is None else []) + ([ "Leitura de armazenamento /data indisponível." ] if rc_disk != 0 or storage_metrics["size"] is None else []),
                             "security_patch": data.get("ro.build.version.security_patch", ""),
                             "build_fingerprint": data.get("ro.build.fingerprint", ""),
                             "bootloader": data.get("ro.bootloader", ""),
@@ -333,7 +342,12 @@ class DimmApp:
         for key, value in data.items():
             self.log(f"{key}: {value or '(vazio)'}")
         self.log("----- BATERIA -----\n" + (battery.strip() or "Sem dados"))
+        self.log("Resumo da bateria: " + json.dumps(battery_metrics, ensure_ascii=False))
         self.log("----- ARMAZENAMENTO /DATA -----\n" + (disk.strip() or "Sem dados"))
+        self.log("Resumo do armazenamento: " + json.dumps(storage_metrics, ensure_ascii=False))
+        self.log("Estado ADB: " + adb_state_detail)
+        for warning in self.last_report["diagnostic_warnings"]:
+            self.log("AVISO: " + warning)
         self.log("Identificação: " + platform_name)
         self.log("Patch de segurança: " + (data.get("ro.build.version.security_patch") or "não informado"))
         self.log("Bootloader: " + (data.get("ro.bootloader") or "não informado"))
@@ -437,7 +451,7 @@ class DimmApp:
             messagebox.showinfo("Relatório", "Faça primeiro um diagnóstico ADB de um dispositivo autorizado.")
             return
         path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("Relatório JSON", "*.json"), ("Texto", "*.txt")],
-                                            initialfile="dimm-a12-diagnostic.json")
+                                            initialfile="dimm-android-diagnostic.json")
         if path:
             with open(path, "w", encoding="utf-8") as stream:
                 json.dump(self.last_report, stream, ensure_ascii=False, indent=2)
