@@ -12,9 +12,10 @@ from device_diagnostics import parse_battery, parse_storage, classify_adb_state
 from firmware_inspector import inspect_firmware
 from maintenance import build_adb_reboot_args, build_fastboot_reboot_args
 from galaxy_support import identify_galaxy, classify_device
+from usb_detection import parse_pnp_devices
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 
 def resource_path(*parts):
@@ -300,6 +301,24 @@ class DimmApp:
                 parts = line.split()
                 if len(parts) >= 2:
                     found.append((parts[0], "Fastboot", parts[1], ""))
+        # Enumerate Windows PnP Samsung interfaces even when ADB/Fastboot are unavailable.
+        if os.name == "nt":
+            ps = (
+                "Get-PnpDevice -PresentOnly | "
+                "Where-Object { $_.InstanceId -match 'VID_04E8' } | "
+                "Select-Object FriendlyName,Class,Status,InstanceId | ConvertTo-Json -Compress"
+            )
+            prc, pout = self.run_cmd(["powershell.exe", "-NoProfile", "-NonInteractive",
+                                      "-ExecutionPolicy", "Bypass", "-Command", ps], timeout=15)
+            if prc == 0 and pout.strip():
+                try:
+                    pnp_items = json.loads(pout)
+                    for item in parse_pnp_devices(pnp_items):
+                        found.append((item["identifier"], "Samsung USB", item["state"], item["detail"]))
+                except (ValueError, TypeError) as exc:
+                    self.log(f"Falha ao interpretar dispositivos USB Samsung: {exc}")
+            elif prc != 0:
+                self.log("Enumeração USB PnP indisponível: " + pout.strip())
         for serial, mode, state, detail in found:
             self.tree.insert("", "end", values=(serial, mode, state, detail))
             self.log(f"{mode}: {serial} | estado={state} | {detail}".rstrip())
@@ -310,7 +329,7 @@ class DimmApp:
         else:
             self.conn_var.set("Nenhum dispositivo detectado")
             self.status.config(text="● AGUARDANDO USB", fg=self.ORANGE)
-            self.log("Nenhum dispositivo ADB/Fastboot. Verifique cabo de dados, driver Samsung e modo USB.")
+            self.log("*#06# apenas exibe o IMEI. Nenhum dispositivo ADB/Fastboot/Samsung USB foi encontrado; em Download Mode, confira o driver USB Samsung no Windows.")
         return found
 
     def selected_device(self):
