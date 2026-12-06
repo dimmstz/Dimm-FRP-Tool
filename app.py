@@ -10,9 +10,10 @@ from tkinter import ttk, messagebox, filedialog
 
 from device_diagnostics import parse_battery, parse_storage, classify_adb_state
 from firmware_inspector import inspect_firmware
+from maintenance import build_adb_reboot_args, build_fastboot_reboot_args
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 
 
 def resource_path(*parts):
@@ -154,11 +155,13 @@ class DimmApp:
         notebook.pack(fill="both", expand=True)
         tab_devices = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_recovery = tk.Frame(notebook, bg=self.PANEL, padx=16, pady=16)
+        tab_maintenance = tk.Frame(notebook, bg=self.PANEL, padx=16, pady=16)
         tab_apps = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_firmware = tk.Frame(notebook, bg=self.PANEL, padx=13, pady=13)
         tab_logs = tk.Frame(notebook, bg=self.PANEL, padx=11, pady=11)
         notebook.add(tab_devices, text="Dispositivos")
         notebook.add(tab_recovery, text="Recuperação FRP")
+        notebook.add(tab_maintenance, text="Manutenção")
         notebook.add(tab_apps, text="Aplicativos")
         notebook.add(tab_firmware, text="Firmware")
         notebook.add(tab_logs, text="Log técnico")
@@ -189,6 +192,33 @@ class DimmApp:
                      justify="left", wraplength=700).pack(anchor="w", pady=(4, 0))
         tk.Label(tab_recovery, text="Este aplicativo não remove nem contorna a proteção FRP.",
                  bg=self.PANEL, fg=self.ORANGE, font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(10, 0))
+
+
+        tk.Label(tab_maintenance, text="Manutenção e modos de inicialização", bg=self.PANEL, fg=self.TEXT,
+                 font=("Segoe UI", 14, "bold")).pack(anchor="w", pady=(0, 7))
+        tk.Label(tab_maintenance, text="Selecione primeiro um dispositivo na aba Dispositivos. Os comandos abaixo apenas reiniciam o aparelho; não apagam dados, não desbloqueiam bootloader e não gravam partições.",
+                 bg=self.PANEL, fg=self.MUTED, font=("Segoe UI", 9), wraplength=700,
+                 justify="left").pack(anchor="w", pady=(0, 12))
+        adb_group = tk.Frame(tab_maintenance, bg=self.PANEL2, padx=12, pady=11)
+        adb_group.pack(fill="x", pady=5)
+        tk.Label(adb_group, text="ADB autorizado", bg=self.PANEL2, fg=self.ACCENT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 7))
+        adb_buttons = tk.Frame(adb_group, bg=self.PANEL2)
+        adb_buttons.pack(fill="x")
+        for label, target in (("Reiniciar Android", "system"), ("Recovery", "recovery"),
+                              ("Bootloader", "bootloader"), ("Samsung Download Mode", "download")):
+            self._button(adb_buttons, label, lambda t=target: self.adb_reboot(t)).pack(side="left", padx=(0, 6), pady=3)
+        fastboot_group = tk.Frame(tab_maintenance, bg=self.PANEL2, padx=12, pady=11)
+        fastboot_group.pack(fill="x", pady=5)
+        tk.Label(fastboot_group, text="Fastboot", bg=self.PANEL2, fg=self.ACCENT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 7))
+        fastboot_buttons = tk.Frame(fastboot_group, bg=self.PANEL2)
+        fastboot_buttons.pack(fill="x")
+        self._button(fastboot_buttons, "Reiniciar Android", lambda: self.fastboot_reboot("system")).pack(side="left", padx=(0, 6))
+        self._button(fastboot_buttons, "Reiniciar bootloader", lambda: self.fastboot_reboot("bootloader")).pack(side="left", padx=6)
+        tk.Label(tab_maintenance, text="Download Mode Samsung é diferente de Fastboot. A ferramenta só solicita a reinicialização; o flash de firmware não está habilitado nesta versão.",
+                 bg=self.PANEL, fg=self.ORANGE, font=("Segoe UI", 9, "bold"),
+                 wraplength=700, justify="left").pack(anchor="w", pady=(12, 0))
 
         tk.Label(tab_apps, text="Gerenciador de aplicativos do dispositivo", bg=self.PANEL, fg=self.TEXT,
                  font=("Segoe UI", 13, "bold")).pack(anchor="w", pady=(0, 5))
@@ -225,7 +255,7 @@ class DimmApp:
         self._button(controls, "Salvar log", self.save_log).pack(side="left")
         self._button(controls, "Limpar", self.clear_log).pack(side="left", padx=7)
 
-        tk.Label(self.root, text=f"Dimm FRP Tool {VERSION} • Diagnóstico autorizado • Não executa bypass FRP",
+        tk.Label(self.root, text=f"Dimm FRP Tool {VERSION} • Manutenção autorizada • Não executa bypass FRP ou flash automático",
                  bg=self.BG, fg=self.MUTED, font=("Segoe UI", 8)).pack(fill="x", padx=22, pady=(0, 10))
 
     def log(self, msg):
@@ -463,6 +493,69 @@ class DimmApp:
         self.status.config(text="● FASTBOOT DETECTADO", fg=self.GREEN)
         messagebox.showinfo("Diagnóstico Fastboot", f"Dispositivo: {serial}\nProduto: {details.get('product', 'não informado')}\nBootloader: {details.get('version-bootloader', 'não informado')}\nDesbloqueado: {details.get('unlocked', 'não informado')}\n\nDados completos registrados no log e relatório.")
 
+
+    def adb_reboot(self, target):
+        selected = self.selected_device()
+        if not selected or selected[1] != "ADB" or selected[2] != "device":
+            messagebox.showwarning("ADB necessário", "Selecione um dispositivo ADB autorizado na aba Dispositivos.")
+            return
+        serial = selected[0]
+        rc, state = self.run_cmd([tool_path("adb"), "-s", serial, "get-state"], timeout=10)
+        if rc != 0 or state.strip() != "device":
+            messagebox.showerror("ADB", "O dispositivo não está autorizado. Nenhum comando foi enviado.")
+            self.log(f"Reboot cancelado para {serial}: estado ADB={state.strip() or rc}.")
+            return
+        if target == "download":
+            mrc, manufacturer = self.run_cmd([tool_path("adb"), "-s", serial, "shell", "getprop", "ro.product.manufacturer"], timeout=10)
+            if mrc != 0 or manufacturer.strip().lower() != "samsung":
+                messagebox.showwarning("Modo incompatível", "Download Mode só é solicitado quando o fabricante Samsung é confirmado.")
+                return
+        labels = {"system": "Android", "recovery": "Recovery", "bootloader": "Bootloader", "download": "Samsung Download Mode"}
+        label = labels.get(target)
+        if not label:
+            messagebox.showerror("Manutenção", "Destino não permitido.")
+            return
+        if not messagebox.askyesno("Confirmar reinicialização",
+                                   f"O dispositivo {serial} será reiniciado para {label}.\\n\\nNenhum dado será apagado. Continuar?"):
+            return
+        try:
+            args = build_adb_reboot_args(tool_path("adb"), serial, target)
+        except ValueError as exc:
+            messagebox.showerror("Manutenção", str(exc))
+            return
+        result, output = self.run_cmd(args, timeout=20)
+        if result == 0:
+            self.log(f"Comando ADB enviado: {serial} -> {label}.")
+            self.conn_var.set(f"Reiniciando para {label}")
+            messagebox.showinfo("Manutenção", f"Comando enviado. O telefone deve reiniciar para {label}.")
+        else:
+            self.log(f"Falha ao reiniciar {serial} para {label}: {output.strip()}")
+            messagebox.showerror("ADB", output or "Falha ao solicitar reinicialização.")
+
+    def fastboot_reboot(self, target):
+        selected = self.selected_device()
+        if not selected or selected[1] != "Fastboot" or selected[2].lower() != "fastboot":
+            messagebox.showwarning("Fastboot necessário", "Selecione um dispositivo Fastboot na aba Dispositivos.")
+            return
+        serial = selected[0]
+        label = "Android" if target == "system" else "bootloader"
+        if not messagebox.askyesno("Confirmar reinicialização",
+                                   f"O dispositivo {serial} será reiniciado para {label}.\\n\\nNenhuma partição será gravada. Continuar?"):
+            return
+        try:
+            args = build_fastboot_reboot_args(tool_path("fastboot"), serial, target)
+        except ValueError as exc:
+            messagebox.showerror("Fastboot", str(exc))
+            return
+        result, output = self.run_cmd(args, timeout=25)
+        if result == 0:
+            self.log(f"Comando Fastboot enviado: {serial} -> {label}.")
+            self.conn_var.set(f"Reiniciando para {label}")
+            messagebox.showinfo("Fastboot", f"Comando enviado para reiniciar em {label}.")
+        else:
+            self.log(f"Falha no Fastboot reboot: {output.strip()}")
+            messagebox.showerror("Fastboot", output or "Falha ao solicitar reinicialização.")
+
     def inspect_firmware_file(self):
         path = filedialog.askopenfilename(
             title="Selecionar pacote de firmware",
@@ -471,8 +564,14 @@ class DimmApp:
         )
         if not path:
             return
+        device_model = None
+        selected = self.selected_device()
+        if selected and selected[1] == "ADB" and selected[2] == "device":
+            model_rc, model_out = self.run_cmd([tool_path("adb"), "-s", selected[0], "shell", "getprop", "ro.product.model"], timeout=10)
+            if model_rc == 0 and model_out.strip():
+                device_model = model_out.strip()
         try:
-            result = inspect_firmware(path)
+            result = inspect_firmware(path, device_model=device_model)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Análise de firmware", str(exc))
             self.log("Falha ao analisar firmware: " + str(exc))
