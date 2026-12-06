@@ -1,6 +1,6 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.6.0 — manutenção ADB/Fastboot, validação indicativa de firmware Samsung e diagnóstico Android.
+Versão 1.7.0 — identificação ampliada de famílias Samsung Galaxy e diagnóstico Android.
 
 ## Recursos implementados
 
@@ -22,8 +22,10 @@ Versão 1.6.0 — manutenção ADB/Fastboot, validação indicativa de firmware 
 - Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.
 - Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.
 - Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
-- Identificação conservadora de SoCs conhecidos quando o Android informa o código: Snapdragon 750G/888/8 Gen 1/8 Gen 2/8 Gen 3/8 Elite, MediaTek Helio P35/Helio G99/Dimensity 700 e Exynos 850; códigos desconhecidos não recebem um chipset presumido.
-- Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850), além dos identificadores SoC acima.
+- Identificação das famílias Galaxy S, Z, A, M, F, Note, XCover e tablets Galaxy Tab por códigos de modelo Samsung (SM-/GT-), sem lista fechada de aparelhos.
+- Perfil específico do Galaxy M23 SM-M236B: Snapdragon 750G (SM7225) e GPU Adreno 619 quando os identificadores são reportados pelo Android.
+- Catálogo ampliado de SoCs Qualcomm Snapdragon, Samsung Exynos e MediaTek; códigos desconhecidos permanecem sem classificação presumida.
+- Relatório JSON inclui família, modelo, SoC e GPU identificados, com indicação de dados ausentes.
 - Exportação de relatório JSON com métricas normalizadas, códigos de saída, avisos e propriedades brutas para auditoria.
 - Exportação de log técnico.
 - Gerenciador de aplicativos de usuário: lista via ADB autorizado, abre a ficha Google Play e abre as informações nativas do app para desinstalação manual.
@@ -47,7 +49,7 @@ Versão 1.6.0 — manutenção ADB/Fastboot, validação indicativa de firmware 
 
 ## Compatibilidade
 
-O diagnóstico ADB é genérico para Android, mas a disponibilidade de cada propriedade varia por fabricante. A classificação de chipset é deliberadamente restrita aos modelos Galaxy A12 identificados no código. Download Mode Samsung não é anunciado como compatível com ADB/Fastboot: é um protocolo/modo distinto.
+O diagnóstico ADB é genérico para Android, mas a disponibilidade de cada propriedade varia por fabricante. A identificação da família Galaxy usa os códigos de modelo; a identificação de SoC/GPU depende das propriedades expostas pelo firmware e pode variar entre versões regionais. Download Mode Samsung não é anunciado como compatível com ADB/Fastboot: é um protocolo/modo distinto.
 
 ## Compilar o EXE
 
