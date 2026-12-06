@@ -22,7 +22,8 @@ Versão 1.6.0 — manutenção ADB/Fastboot, validação indicativa de firmware 
 - Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.
 - Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.
 - Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
-- Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850); demais modelos são identificados sem adivinhar chipset.
+- Identificação conservadora de SoCs conhecidos quando o Android informa o código: Snapdragon 750G/888/8 Gen 1/8 Gen 2/8 Gen 3/8 Elite, MediaTek Helio P35/Helio G99/Dimensity 700 e Exynos 850; códigos desconhecidos não recebem um chipset presumido.
+- Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850), além dos identificadores SoC acima.
 - Exportação de relatório JSON com métricas normalizadas, códigos de saída, avisos e propriedades brutas para auditoria.
 - Exportação de log técnico.
 - Gerenciador de aplicativos de usuário: lista via ADB autorizado, abre a ficha Google Play e abre as informações nativas do app para desinstalação manual.
