@@ -104,7 +104,7 @@ class DimmApp:
                  font=("Segoe UI", 22, "bold")).pack(side="left")
         tk.Label(header, text=" FRP TOOL", bg=self.BG, fg=self.TEXT,
                  font=("Segoe UI", 22, "bold")).pack(side="left")
-        tk.Label(header, text="WINDOWS • GALAXY A12 • EXYNOS / MEDIATEK",
+        tk.Label(header, text="WINDOWS • ANDROID / SAMSUNG • DIAGNÓSTICO",
                  bg=self.BG, fg=self.MUTED, font=("Segoe UI", 9)).pack(side="left", padx=16, pady=(9, 0))
         self.status = tk.Label(header, text="● PRONTO", bg=self.BG, fg=self.GREEN,
                                font=("Segoe UI", 9, "bold"))
@@ -129,7 +129,7 @@ class DimmApp:
         self._button(left, "Ajuda do Google", lambda: self.open_url("https://support.google.com/accounts/answer/7682439")).pack(fill="x", padx=12, pady=4)
         self._button(left, "Suporte Samsung Brasil", lambda: self.open_url("https://www.samsung.com/br/support/")).pack(fill="x", padx=12, pady=4)
         tk.Frame(left, bg="#30394a", height=1).pack(fill="x", padx=12, pady=13)
-        tk.Label(left, text="MODELOS SUPORTADOS", bg=self.PANEL, fg=self.MUTED,
+        tk.Label(left, text="CHIPSETS IDENTIFICADOS", bg=self.PANEL, fg=self.MUTED,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=15, pady=(0, 7))
         tk.Label(left, text="SM-A125F / SM-A125M\nMediaTek Helio P35\n\nSM-A127F (A12 Nacho)\nExynos 850",
                  bg=self.PANEL, fg=self.TEXT, justify="left", font=("Segoe UI", 9)).pack(anchor="w", padx=15)
