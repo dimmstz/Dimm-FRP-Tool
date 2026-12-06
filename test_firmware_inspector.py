@@ -4,7 +4,8 @@ import tarfile
 import unittest
 import zipfile
 
-from firmware_inspector import classify_firmware_filename, inspect_firmware
+from firmware_inspector import (classify_firmware_filename, inspect_firmware,
+                                parse_samsung_firmware_name, compare_firmware_model)
 
 
 class FirmwareInspectorTests(unittest.TestCase):
@@ -42,6 +43,16 @@ class FirmwareInspectorTests(unittest.TestCase):
     def test_missing_file_raises(self):
         with self.assertRaises(FileNotFoundError):
             inspect_firmware("missing-firmware-file.tar.md5")
+
+    def test_parses_samsung_model_and_binary_revision(self):
+        parsed = parse_samsung_firmware_name("AP_A125FXXU5CWA1_CL123456_REV00_user_low_ship.tar.md5")
+        self.assertEqual(parsed["model_code"], "A125F")
+        self.assertEqual(parsed["binary_revision"], 5)
+
+    def test_model_comparison_is_conservative(self):
+        self.assertEqual(compare_firmware_model("A125F", "SM-A125F")["status"], "match")
+        self.assertEqual(compare_firmware_model("A125F", "SM-A127F")["status"], "mismatch")
+        self.assertEqual(compare_firmware_model(None, "SM-A125F")["status"], "unknown")
 
 
 if __name__ == "__main__":
