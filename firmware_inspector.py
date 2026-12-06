@@ -78,7 +78,9 @@ def inspect_firmware(path, max_entries=200, device_model=None, device_bootloader
         "filename": os.path.basename(path), "size_bytes": size, "sha256": digest.hexdigest(),
         "classification": classify_firmware_filename(path), "samsung_filename": name_info,
         "model_compatibility": compare_firmware_model(name_info["model_code"], device_model),
-        "device_model_checked": device_model,\n        "binary_revision_check": compare_binary_revision(name_info["binary_revision"], device_bootloader),\n        "device_bootloader_checked": device_bootloader,
+        "device_model_checked": device_model,
+        "binary_revision_check": compare_binary_revision(name_info["binary_revision"], device_bootloader),
+        "device_bootloader_checked": device_bootloader,
         "container": "arquivo individual", "entries": [], "entry_count": 0, "truncated": False,
         "extraction_performed": False, "device_write_performed": False,
     }
