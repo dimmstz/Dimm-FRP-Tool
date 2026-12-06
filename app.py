@@ -11,9 +11,10 @@ from tkinter import ttk, messagebox, filedialog
 from device_diagnostics import parse_battery, parse_storage, classify_adb_state
 from firmware_inspector import inspect_firmware
 from maintenance import build_adb_reboot_args, build_fastboot_reboot_args
+from galaxy_support import identify_galaxy, classify_device
 
 APP_NAME = "Dimm FRP Tool"
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 
 def resource_path(*parts):
@@ -40,37 +41,6 @@ def classify_a12(model="", device="", hardware="", board="", manufacturer=""):
     if "exynos" in values and ("a12" in values or "galaxy" in values):
         return "Galaxy A12 — Exynos (modelo precisa de confirmação)"
     return "Não identificado como Galaxy A12; confira o modelo"
-
-
-def classify_device(model="", manufacturer="", device="", platform=""):
-    """Identify only SoC identifiers explicitly reported by Android properties."""
-    model = (model or "").strip()
-    manufacturer = (manufacturer or "").strip()
-    hardware_text = " ".join((device or "", platform or "")).upper()
-    chipset_map = (
-        ("SM7225", "Qualcomm Snapdragon 750G"),
-        ("SM8350", "Qualcomm Snapdragon 888"),
-        ("SM8450", "Qualcomm Snapdragon 8 Gen 1"),
-        ("SM8550", "Qualcomm Snapdragon 8 Gen 2"),
-        ("SM8650", "Qualcomm Snapdragon 8 Gen 3"),
-        ("SM8750", "Qualcomm Snapdragon 8 Elite"),
-        ("MT6765", "MediaTek Helio P35"),
-        ("MT6833", "MediaTek Dimensity 700"),
-        ("MT6789", "MediaTek Helio G99"),
-        ("S5E3830", "Samsung Exynos 850"),
-    )
-    chipset = next((name for marker, name in chipset_map if marker in hardware_text), None)
-    if chipset:
-        return f"{chipset} • {manufacturer or 'fabricante não informado'} • {model or 'modelo não informado'}"
-    if model.upper().startswith("SM-") or manufacturer.lower() == "samsung":
-        suffix = f" • plataforma {platform}" if platform and platform.lower() not in ("qcom", "samsung") else ""
-        return f"Samsung Galaxy / modelo {model or 'não informado'}{suffix}"
-    if manufacturer:
-        suffix = f" • plataforma {platform}" if platform else ""
-        return f"{manufacturer} / modelo {model or 'não informado'}{suffix}"
-    if model:
-        return f"Modelo {model} (fabricante não confirmado)"
-    return f"Plataforma {platform} (fabricante/modelo não confirmados)" if platform else "Dispositivo Android não identificado"
 
 
 class DimmApp:
@@ -152,7 +122,7 @@ class DimmApp:
         tk.Frame(left, bg="#30394a", height=1).pack(fill="x", padx=12, pady=13)
         tk.Label(left, text="CHIPSETS IDENTIFICADOS", bg=self.PANEL, fg=self.MUTED,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=15, pady=(0, 7))
-        tk.Label(left, text="SM-A125F / SM-A125M\nMediaTek Helio P35\n\nSM-A127F (A12 Nacho)\nExynos 850",
+        tk.Label(left, text="Galaxy S / Z / A / M / F / Note / XCover / Tab\nModelos SM- e tablets Galaxy\nSoC/GPU conforme dados reportados\n\nGalaxy M23 SM-M236B\nSnapdragon 750G • Adreno 619",
                  bg=self.PANEL, fg=self.TEXT, justify="left", font=("Segoe UI", 9)).pack(anchor="w", padx=15)
 
         right = tk.Frame(body, bg=self.BG)
@@ -374,9 +344,14 @@ class DimmApp:
         rc_usb, usb = self.run_cmd([tool_path("adb"), "-s", serial, "get-state"])
         model = data.get("ro.product.model", "")
         manufacturer = data.get("ro.product.manufacturer", "")
-        a12_class = classify_a12(model, data.get("ro.product.device", ""), data.get("ro.hardware", ""),
-                                 data.get("ro.board.platform", ""), data.get("ro.soc.manufacturer", ""))
-        platform_name = a12_class if "Galaxy A12" in a12_class else classify_device(model, manufacturer, data.get("ro.hardware", ""), data.get("ro.soc.model", "") or data.get("ro.board.platform", ""))
+        support = identify_galaxy(
+            model=model, manufacturer=manufacturer,
+            device=data.get("ro.product.device", ""), product=data.get("ro.product.name", ""),
+            hardware=data.get("ro.hardware", ""), board=data.get("ro.board.platform", ""),
+            soc_model=data.get("ro.soc.model", ""), soc_manufacturer=data.get("ro.soc.manufacturer", ""),
+            boot_hardware=data.get("ro.boot.hardware", ""),
+        )
+        platform_name = support["summary"]
         self.model_var.set(model or "Modelo não informado")
         self.chip_var.set(platform_name)
         adb_state = usb.strip() if rc_usb == 0 else "indisponível"
@@ -385,7 +360,7 @@ class DimmApp:
         storage_metrics = parse_storage(disk) if rc_disk == 0 else parse_storage("")
         self.conn_var.set("ADB " + adb_state_detail)
         self.last_report = {"app": APP_NAME, "version": VERSION, "timestamp": datetime.datetime.now().isoformat(),
-                            "serial": serial, "properties": data, "battery": battery.strip(),
+                            "serial": serial, "properties": data, "battery": battery.strip(), "device_support": support,
                             "storage_data": disk.strip(), "adb_state": usb.strip(), "classification": platform_name,
                             "battery_command_exit_code": rc_bat, "storage_command_exit_code": rc_disk,
                             "battery_metrics": battery_metrics, "storage_metrics": storage_metrics,
