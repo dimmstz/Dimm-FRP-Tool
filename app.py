@@ -43,16 +43,34 @@ def classify_a12(model="", device="", hardware="", board="", manufacturer=""):
 
 
 def classify_device(model="", manufacturer="", device="", platform=""):
-    """Identificação conservadora; não presume compatibilidade de procedimentos."""
+    """Identify only SoC identifiers explicitly reported by Android properties."""
     model = (model or "").strip()
     manufacturer = (manufacturer or "").strip()
+    hardware_text = " ".join((device or "", platform or "")).upper()
+    chipset_map = (
+        ("SM7225", "Qualcomm Snapdragon 750G"),
+        ("SM8350", "Qualcomm Snapdragon 888"),
+        ("SM8450", "Qualcomm Snapdragon 8 Gen 1"),
+        ("SM8550", "Qualcomm Snapdragon 8 Gen 2"),
+        ("SM8650", "Qualcomm Snapdragon 8 Gen 3"),
+        ("SM8750", "Qualcomm Snapdragon 8 Elite"),
+        ("MT6765", "MediaTek Helio P35"),
+        ("MT6833", "MediaTek Dimensity 700"),
+        ("MT6789", "MediaTek Helio G99"),
+        ("S5E3830", "Samsung Exynos 850"),
+    )
+    chipset = next((name for marker, name in chipset_map if marker in hardware_text), None)
+    if chipset:
+        return f"{chipset} • {manufacturer or 'fabricante não informado'} • {model or 'modelo não informado'}"
     if model.upper().startswith("SM-") or manufacturer.lower() == "samsung":
-        return f"Samsung Galaxy / modelo {model or 'não informado'}"
+        suffix = f" • plataforma {platform}" if platform and platform.lower() not in ("qcom", "samsung") else ""
+        return f"Samsung Galaxy / modelo {model or 'não informado'}{suffix}"
     if manufacturer:
-        return f"{manufacturer} / modelo {model or 'não informado'}"
+        suffix = f" • plataforma {platform}" if platform else ""
+        return f"{manufacturer} / modelo {model or 'não informado'}{suffix}"
     if model:
         return f"Modelo {model} (fabricante não confirmado)"
-    return "Dispositivo Android não identificado"
+    return f"Plataforma {platform} (fabricante/modelo não confirmados)" if platform else "Dispositivo Android não identificado"
 
 
 class DimmApp:
@@ -342,7 +360,7 @@ class DimmApp:
             "ro.product.model", "ro.product.device", "ro.product.name", "ro.product.manufacturer",
             "ro.build.version.release", "ro.build.version.sdk", "ro.build.display.id",
             "ro.build.version.security_patch", "ro.build.fingerprint", "ro.bootloader",
-            "ro.hardware", "ro.board.platform", "ro.soc.manufacturer", "ro.boot.hardware",
+            "ro.hardware", "ro.board.platform", "ro.soc.manufacturer", "ro.soc.model", "ro.boot.hardware",
             "ro.boot.flash.locked", "ro.boot.vbmeta.device_state", "ro.boot.verifiedbootstate",
             "ril.official_csc_code", "ro.csc.sales_code", "persist.sys.omc_code"
         ]
@@ -358,7 +376,7 @@ class DimmApp:
         manufacturer = data.get("ro.product.manufacturer", "")
         a12_class = classify_a12(model, data.get("ro.product.device", ""), data.get("ro.hardware", ""),
                                  data.get("ro.board.platform", ""), data.get("ro.soc.manufacturer", ""))
-        platform_name = a12_class if "Galaxy A12" in a12_class else classify_device(model, manufacturer)
+        platform_name = a12_class if "Galaxy A12" in a12_class else classify_device(model, manufacturer, data.get("ro.hardware", ""), data.get("ro.soc.model", "") or data.get("ro.board.platform", ""))
         self.model_var.set(model or "Modelo não informado")
         self.chip_var.set(platform_name)
         adb_state = usb.strip() if rc_usb == 0 else "indisponível"
