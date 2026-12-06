@@ -37,6 +37,14 @@ class TestA12Classifier(unittest.TestCase):
     def test_unknown_manufacturer_is_not_assumed_samsung(self):
         self.assertIn("fabricante não confirmado", classify_device("X123", ""))
 
+    def test_known_soc_is_reported_from_hardware_property(self):
+        self.assertIn("Snapdragon 750G", classify_device("SM-M236B", "samsung", platform="SM7225"))
+
+    def test_unknown_soc_is_not_guessed(self):
+        result = classify_device("SM-S918B", "samsung", platform="unknown-platform")
+        self.assertIn("SM-S918B", result)
+        self.assertNotIn("Snapdragon", result)
+
 
 if __name__ == "__main__":
     unittest.main()
