@@ -32,7 +32,7 @@ _GPU_MAP = {
 _FAMILIES = {
     "S": "Galaxy S", "Z": "Galaxy Z", "A": "Galaxy A",
     "M": "Galaxy M", "E": "Galaxy F", "F": "Galaxy Z",
-    "N": "Galaxy Note", "X": "Galaxy XCover", "T": "Galaxy Tab",
+    "N": "Galaxy Note", "X": "Galaxy Tab", "T": "Galaxy Tab",
 }
 
 
@@ -49,7 +49,12 @@ def identify_galaxy(model="", manufacturer="", device="", product="", hardware="
     model_code = model_text or None
     if match:
         prefix = match.group(1) or match.group(2)
-        family = _FAMILIES.get(prefix, "Samsung Galaxy")
+        if model_text.startswith("GT-"):
+            family = "Galaxy Tab"
+        elif "XCOVER" in all_text:
+            family = "Galaxy XCover"
+        else:
+            family = _FAMILIES.get(prefix, "Samsung Galaxy")
         if not model_code:
             model_code = match.group(0)
     elif is_samsung:
