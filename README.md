@@ -1,6 +1,6 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.3.0 — diagnóstico técnico Android/Samsung e encaminhamento para recuperação oficial.
+Versão 1.4.0 — diagnóstico técnico Android/Samsung e encaminhamento para recuperação oficial.
 
 ## Recursos implementados
 
@@ -11,9 +11,9 @@ Versão 1.3.0 — diagnóstico técnico Android/Samsung e encaminhamento para re
 - Diagnóstico de leitura via ADB previamente autorizado.
 - Coleta de modelo, fabricante, dispositivo, Android/API, build, patch de segurança, fingerprint e bootloader.
 - Coleta indicativa de propriedades de estado de boot e CSC, quando o firmware as disponibiliza.
-- Diagnóstico básico de bateria e armazenamento.
+- Diagnóstico de bateria estruturado: nível, tensão, temperatura, estado, saúde e tecnologia quando o Android fornece os campos.\n- Diagnóstico de armazenamento estruturado para `/data`, preservando unidades retornadas pelo sistema.\n- Estado ADB explicado de forma clara (`device`, `unauthorized`, `offline`), sem tratar estados não autorizados como conexão funcional.\n- Avisos no relatório quando uma coleta falha ou retorna dados insuficientes.
 - Classificação específica do Galaxy A12 A125F/A125M (MediaTek) e A127F (Exynos 850); demais modelos são identificados sem adivinhar chipset.
-- Exportação de relatório JSON e log técnico.
+- Exportação de relatório JSON com métricas normalizadas, códigos de saída, avisos e propriedades brutas para auditoria.\n- Exportação de log técnico.
 - Gerenciador de aplicativos de usuário: lista via ADB autorizado, abre a ficha Google Play e abre as informações nativas do app para desinstalação manual.
 
 ## Limitações técnicas e de segurança
