@@ -1,6 +1,6 @@
 # Dimm FRP Tool — Windows
 
-Versão 1.4.0 — diagnóstico técnico Android/Samsung e encaminhamento para recuperação oficial.
+Versão 1.5.0 — diagnóstico Android, análise local de firmware e leitura Fastboot.
 
 ## Recursos implementados
 
@@ -20,7 +20,7 @@ Versão 1.4.0 — diagnóstico técnico Android/Samsung e encaminhamento para re
 
 - O Android não expõe um estado FRP confiável por ADB padrão. O programa registra explicitamente que o estado não foi verificado; não inventa um diagnóstico.
 - O programa não remove, contorna ou desativa FRP, não remove contas Google, não explora vulnerabilidades e não modifica serviços de segurança.
-- Não executa flash, apagamento, desbloqueio de bootloader nem gravação em partições.
+- Não executa flash, apagamento, desbloqueio de bootloader nem gravação em partições. A análise de firmware é apenas local e não certifica compatibilidade, assinatura ou integridade criptográfica do pacote.
 - ADB exige depuração USB previamente ativada e autorizada no aparelho. Em aparelhos na tela de configuração/FRP, normalmente não há sessão ADB autorizada.
 - A identificação de CSC, bootloader e propriedades de inicialização depende do fabricante, firmware e permissões. Campos ausentes aparecem vazios ou como não informados.
 - A lista de apps limita-se a aplicativos de usuário. A atualização abre a página oficial do Google Play; a desinstalação é confirmada manualmente pelo usuário no Android.
