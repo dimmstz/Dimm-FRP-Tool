@@ -45,12 +45,26 @@ def compare_firmware_model(firmware_model, device_model):
     return {"status": "mismatch", "message": f"Firmware {firmware_model} não corresponde ao modelo conectado {device_model}."}
 
 
+def compare_binary_revision(firmware_revision, device_bootloader):
+    """Flag obvious Samsung anti-rollback revision downgrades when both values are known."""
+    match = _BINARY_RE.search(str(device_bootloader or "").upper())
+    device_revision = int(match.group(1)) if match else None
+    if firmware_revision is None or device_revision is None:
+        return {"status": "unknown", "device_revision": device_revision,
+                "message": "Revisão binária não pôde ser confirmada."}
+    if firmware_revision < device_revision:
+        return {"status": "downgrade", "device_revision": device_revision,
+                "message": "A revisão do firmware é inferior à revisão do bootloader; o aparelho pode bloquear o downgrade."}
+    return {"status": "not_lower", "device_revision": device_revision,
+            "message": "A revisão do firmware não é inferior à revisão identificada; isso não garante compatibilidade."}
+
+
 def _safe_member(name):
     normalized = name.replace("\\", "/")
     return not normalized.startswith("/") and not any(part == ".." for part in normalized.split("/"))
 
 
-def inspect_firmware(path, max_entries=200, device_model=None):
+def inspect_firmware(path, max_entries=200, device_model=None, device_bootloader=None):
     """Return metadata, SHA-256 and safe archive listing without extracting or writing to a device."""
     if not path or not os.path.isfile(path):
         raise FileNotFoundError("Arquivo de firmware não encontrado.")
@@ -64,7 +78,7 @@ def inspect_firmware(path, max_entries=200, device_model=None):
         "filename": os.path.basename(path), "size_bytes": size, "sha256": digest.hexdigest(),
         "classification": classify_firmware_filename(path), "samsung_filename": name_info,
         "model_compatibility": compare_firmware_model(name_info["model_code"], device_model),
-        "device_model_checked": device_model,
+        "device_model_checked": device_model,\n        "binary_revision_check": compare_binary_revision(name_info["binary_revision"], device_bootloader),\n        "device_bootloader_checked": device_bootloader,
         "container": "arquivo individual", "entries": [], "entry_count": 0, "truncated": False,
         "extraction_performed": False, "device_write_performed": False,
     }
