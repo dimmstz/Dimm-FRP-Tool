@@ -5,7 +5,7 @@ import unittest
 import zipfile
 
 from firmware_inspector import (classify_firmware_filename, inspect_firmware,
-                                parse_samsung_firmware_name, compare_firmware_model)
+                                parse_samsung_firmware_name, compare_firmware_model, compare_binary_revision)
 
 
 class FirmwareInspectorTests(unittest.TestCase):
@@ -53,6 +53,11 @@ class FirmwareInspectorTests(unittest.TestCase):
         self.assertEqual(compare_firmware_model("A125F", "SM-A125F")["status"], "match")
         self.assertEqual(compare_firmware_model("A125F", "SM-A127F")["status"], "mismatch")
         self.assertEqual(compare_firmware_model(None, "SM-A125F")["status"], "unknown")
+
+    def test_binary_revision_flags_downgrade(self):
+        self.assertEqual(compare_binary_revision(4, "A125FXXU5CWA1")["status"], "downgrade")
+        self.assertEqual(compare_binary_revision(5, "A125FXXU5CWA1")["status"], "not_lower")
+        self.assertEqual(compare_binary_revision(5, "")["status"], "unknown")
 
 
 if __name__ == "__main__":
